@@ -1,201 +1,102 @@
 import {renderSection} from '../renderers/sectionRenderers.js'
-import {formatBulletinDate} from '../utils/formatDate.js'
-import {getSundayDates} from '../utils/getSundayDates.js'
 import {escapeHtml} from '../utils/escapeHtml.js'
+import {serviceName, serviceTimeLabel} from '../utils/serviceWeeks.js'
 
-export function renderService(
-  container,
-  {
-    bulletins,
-    bulletinsSource, // new property
-    selectedBulletinIndex,
-    currentSectionIndex,
-    onSelectBulletin,
-    onPreviousSection,
-    onNextSection,
-  },
-) {
-  // --------------------------------------------------
-  // SELECT THE CORRECT WEEK
-  // --------------------------------------------------
+const dateFormat = new Intl.DateTimeFormat('en-NZ', {
+  weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC',
+})
 
-  const {thisSunday, nextSunday} = getSundayDates()
+function dateText(doc) {
+  return dateFormat.format(new Date(doc.date + 'T00:00:00Z'))
+}
 
-  const selectedDate =
-    selectedBulletinIndex === 0
-      ? thisSunday
-      : nextSunday
+function programme(doc, index) {
+  const sections = doc.sections ?? []
+  const section = sections[index]
+  if (!section) return '<p class="empty-message">This bulletin has no sections.</p>'
+  const title = escapeHtml(section.title)
+  return `
+    <section class="bulletin-section">
+      <div class="section-heading"><h2>${title}</h2></div>
+      <div class="section-content">${renderSection(section)}</div>
+    </section>
+    <div class="service-navigation">
+      <button type="button" id="previous-section" class="service-nav-button service-back"
+        ${index === 0 ? 'disabled' : ''}>‹ Back</button>
+      <div class="service-progress"><strong>${index + 1} of ${sections.length}</strong><span>${title}</span></div>
+      <button type="button" id="next-section" class="service-nav-button service-next"
+        ${index === sections.length - 1 ? 'disabled' : ''}>Next ›</button>
+    </div>`
+}
 
-  const bulletin =
-    bulletins[selectedBulletinIndex] ?? null
+export function renderService(container, {
+  services, bulletin, currentSectionIndex, bulletinsSource,
+  onSelectService, onPreviousSection, onNextSection,
+}) {
+  if (!bulletin) {
+    const message = bulletinsSource === 'live'
+      ? 'No upcoming services have a published bulletin yet.'
+      : 'No upcoming bulletin is saved on this device. Connect to the internet and reload.'
+    container.innerHTML = `<div class="service-page"><h1>Service</h1><p class="empty-message">${message}</p></div>`
+    return
+  }
 
-  const sections = bulletin?.sections ?? []
-
-  const section = sections[currentSectionIndex]
-
-  // --------------------------------------------------
-  // RENDER SERVICE PAGE
-  // --------------------------------------------------
+  const canChoose = services.length > 1
+  const details = [serviceTimeLabel(bulletin.serviceTime), bulletin.location]
+    .filter(Boolean).map(value => escapeHtml(value)).join(' · ')
 
   container.innerHTML = `
-    <div class="service-page">
+    <div class="service-page service-by-date">
+      <header class="date-heading">
+        <div>
+          <h1>${escapeHtml(serviceName(bulletin, services))}</h1>
+          <p>${dateText(bulletin)}</p>
 
-      <div class="service-top">
-
-        <header class="page-header">
-
-          <h1>
-            Service
-          </h1>
-
-          <p>
-            ${formatBulletinDate(selectedDate)} · 1:00 PM
-          </p>
-
-        </header>
-
-        <div class="week-toggle">
-
-          <button
-            id="this-week"
-            class="${
-              selectedBulletinIndex === 0
-                ? 'active'
-                : ''
-            }"
-          >
-            This week · Tu zarh
-          </button>
-
-          <button
-            id="next-week"
-            class="${
-              selectedBulletinIndex === 1
-                ? 'active'
-                : ''
-            }"
-          >
-            Next week · Hmaizarh
-          </button>
-
+          ${details ? `<p class="date-meta">${details}</p>` : ''}
         </div>
+        ${canChoose ? '<button type="button" id="change-service" aria-expanded="false" aria-controls="service-choices">Change ▾</button>' : ''}
+      </header>
+      ${canChoose ? `
+        <section id="service-choices" aria-label="Upcoming services" hidden>
 
-      </div>
+          <h2>Upcoming services</h2>
+          ${services.map((doc, index) => {
+            const label = [dateText(doc), serviceTimeLabel(doc.serviceTime)]
+              .filter(Boolean).join(' · ')
+            return `<button type="button" class="date-option" data-index="${index}" aria-pressed="${doc === bulletin}">
+              <span>
+                <strong>${escapeHtml(serviceName(doc, services))}</strong>
+                <small>${escapeHtml(label)}</small>
+              </span>
 
-      ${
-        !bulletin
-          ? `
-            <div class="empty-message">
+              ${doc === bulletin ? '<b aria-hidden="true">✓</b>' : ''}
+            </button>`
+          }).join('')}
+        </section>` : ''}
+      <div id="service-programme">${programme(bulletin, currentSectionIndex)}</div>
+    </div>`
 
-              <p>
-                ${
-                  bulletinsSource !== 'live'
-                    ? 'No saved bulletin is available for this Sunday. Connect to the internet and reload to check for it.'
-                    : selectedBulletinIndex === 0
-                      ? "This Sunday's bulletin has not been published yet."
-                      : "Next Sunday's bulletin has not been published yet."
-                }
-              </p>
+  const toggle = container.querySelector('#change-service')
+  const choices = container.querySelector('#service-choices')
+  const reading = container.querySelector('#service-programme')
 
-            </div>
-          `
-          : section
-            ? `
-              <section class="bulletin-section">
+  function setOpen(open) {
+    choices.hidden = !open
+    reading.hidden = open
+    toggle.textContent = open ? 'Close ▴' : 'Change ▾'
+    toggle.setAttribute('aria-expanded', String(open))
+  }
 
-                <div class="section-heading">
-
-                  <h2>
-                    ${escapeHtml(section.title)}
-                  </h2>
-
-                </div>
-
-                <div class="section-content">
-
-                  ${renderSection(section)}
-
-                </div>
-
-              </section>
-
-              <div class="service-navigation">
-
-                <button
-                  id="previous-section"
-                  class="service-nav-button service-back"
-                  ${
-                    currentSectionIndex === 0
-                      ? 'disabled'
-                      : ''
-                  }
-                >
-                  ‹ Back
-                </button>
-
-                <div class="service-progress">
-
-                  <strong>
-                    ${currentSectionIndex + 1}
-                    of
-                    ${sections.length}
-                  </strong>
-
-                  <span>
-                    ${escapeHtml(section.title)}
-                  </span>
-
-                </div>
-
-                <button
-                  id="next-section"
-                  class="service-nav-button service-next"
-                  ${
-                    currentSectionIndex === sections.length - 1
-                      ? 'disabled'
-                      : ''
-                  }
-                >
-                  Next ›
-                </button>
-
-              </div>
-            `
-            : `
-              <div class="empty-message">
-                This bulletin has no sections.
-              </div>
-            `
-      }
-
-    </div>
-  `
-
-  // --------------------------------------------------
-  // WEEK NAVIGATION
-  // --------------------------------------------------
-
-  container
-    .querySelector('#this-week')
-    ?.addEventListener('click', () => {
-      onSelectBulletin(0)
-    })
-
-  container
-    .querySelector('#next-week')
-    ?.addEventListener('click', () => {
-      onSelectBulletin(1)
-    })
-
-  // --------------------------------------------------
-  // SECTION NAVIGATION
-  // --------------------------------------------------
-
-  container
-    .querySelector('#previous-section')
-    ?.addEventListener('click', onPreviousSection)
-
-  container
-    .querySelector('#next-section')
-    ?.addEventListener('click', onNextSection)
+  toggle?.addEventListener('click', () => setOpen(choices.hidden))
+  choices?.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      setOpen(false)
+      toggle.focus()
+    }
+  })
+  choices?.querySelectorAll('[data-index]').forEach(button => {
+    button.addEventListener('click', () => onSelectService(services[Number(button.dataset.index)]))
+  })
+  container.querySelector('#previous-section')?.addEventListener('click', onPreviousSection)
+  container.querySelector('#next-section')?.addEventListener('click', onNextSection)
 }

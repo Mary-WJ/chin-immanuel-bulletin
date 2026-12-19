@@ -1,99 +1,32 @@
-
 import churchLogo from '../assets/church-logo.webp'
-
 import {formatToday} from '../utils/formatDate.js'
 import {escapeHtml} from '../utils/escapeHtml.js'
 
-// --------------------------------------------------
-// HOME PAGE
-// --------------------------------------------------
-
-export function renderHome(
-  container,
-  bulletins,
-  churchSettings,
-  onViewBulletin,
-) {
+export function renderHome(container, bulletins, churchSettings, onViewBulletin) {
   const quote = churchSettings?.quoteText?.trim()
   const reference = churchSettings?.quoteReference?.trim()
 
   container.innerHTML = `
     <div class="page home-page">
-
       <div class="church-logo">
-        <img
-          src="${churchLogo}"
-          alt="Chin Immanuel Church logo"
-          width="241"
-          height="225"
-        >
+        <img src="${churchLogo}" alt="Chin Immanuel Church logo" width="241" height="225">
       </div>
-
-      <h1>
-        Chin Immanuel Church
-      </h1>
-
-      <p class="church-location">
-        NELSON · NEW ZEALAND
-      </p>
-
-      <!-- TODAY -->
+      <h1>Chin Immanuel Church</h1>
+      <p class="church-location">NELSON · NEW ZEALAND</p>
       <div class="home-card today-card">
-
-        <span class="eyebrow">
-          TODAY
-        </span>
-
-        <strong>
-          ${formatToday()}
-        </strong>
-
+        <span class="eyebrow">TODAY</span>
+        <strong>${formatToday()}</strong>
       </div>
-
-      <!-- QUOTE OF THE YEAR -->
       <div class="home-card quote-card">
-
-        ${
-          quote
-            ? `
-            <blockquote class="quote-text">${escapeHtml(quote)}</blockquote>
-
-              ${
-                reference
-                  ? `
-                    <p class="quote-reference">
-                      ${escapeHtml(reference)}
-                    </p>
-                  `
-                  : ''
-              }
-            `
-            : `
-              <p class="quote-placeholder">
-                The Quote of the Year
-                has not been published yet.
-              </p>
-            `
-        }
-
+        ${quote ? `<blockquote class="quote-text">${escapeHtml(quote)}</blockquote>
+          ${reference ? `<p class="quote-reference">${escapeHtml(reference)}</p>` : ''}`
+          : '<p class="quote-placeholder">The Quote of the Year has not been published yet.</p>'}
       </div>
-
-      <!-- BULLETIN BUTTON -->
-      <button
-        id="view-bulletin"
-        class="primary-button full-button home-bulletin-button"
-      >
-        View Sunday Bulletin
+      <button id="view-bulletin" class="primary-button full-button home-bulletin-button">
+        View Service Bulletin
       </button>
-
-    </div>
-  `
-
-  // --------------------------------------------------
-  // EVENT LISTENERS
-  // --------------------------------------------------
-
-  container
-    .querySelector('#view-bulletin')
-    ?.addEventListener('click', onViewBulletin)
+    </div>`
+  container.querySelector('#view-bulletin')?.addEventListener('click', onViewBulletin)
 }
+
+
